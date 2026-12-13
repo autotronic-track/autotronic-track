@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Autotronic Track</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&family=Fira+Sans:wght@400;600&display=swap">
+<meta name="claude:search" content="Demo de una web app de seguimiento de reparaciones de taller. El cliente consulta fases y autoriza presupuestos; el taller crea órdenes y envía novedades.">
+<style>
+:root{color-scheme:light;--bg:#f2f3f5;--card:#fff;--ink:#0b0d10;--mut:#5a6270;--red:#e3120b;--blk:#0b0d10;--line:#d9dce1;box-sizing:border-box}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--bg:#0b0d10;--card:#16191f;--ink:#eef0f3;--mut:#a3abb8;--blk:#000;--line:#2a2f38}}
+:root[data-theme=dark]{color-scheme:dark;--bg:#0b0d10;--card:#16191f;--ink:#eef0f3;--mut:#a3abb8;--blk:#000;--line:#2a2f38}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 'Fira Sans',system-ui,sans-serif}
+header{background:#0b0d10;border-bottom:3px solid var(--red);padding:calc(14px + env(safe-area-inset-top,0px)) 16px 14px;color:#fff}
+.logo{max-width:1000px;margin:auto;font:400 16px Anton,Impact,sans-serif;letter-spacing:.2em;text-transform:uppercase;display:flex;align-items:center;gap:10px}
+.logo i{width:14px;height:18px;background:var(--red);transform:skewX(-14deg)}.logo b{color:var(--red);font-weight:400}
+main{max-width:1000px;margin:auto;padding:16px 16px 28px;display:grid;gap:14px}
+.c{max-width:520px;width:100%;margin:auto;display:grid;gap:14px}
+.shop{display:grid;gap:14px;align-items:start}.side{display:grid;gap:14px;min-width:0}
+@media(min-width:760px){.shop{grid-template-columns:minmax(260px,340px) minmax(0,1fr)}}
+.avisos,.row{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px}
+.fin{justify-self:start;background:var(--blk);color:#fff;border-left:4px solid var(--red);padding:6px 10px;text-transform:uppercase;letter-spacing:.08em;font-size:13px}
+input:not([type=file]),select,textarea{width:100%;box-sizing:border-box}button{overflow-wrap:anywhere}
+section{background:var(--card);border:1px solid var(--line);border-top:3px solid var(--red);padding:16px;display:grid;gap:10px}
+h2{margin:0;font:400 20px Anton,Impact,sans-serif;text-transform:uppercase;letter-spacing:.04em;display:flex;align-items:center;gap:10px}
+h2::before{content:"";flex:none;width:10px;height:22px;background:var(--red);transform:skewX(-14deg)}
+input,select,textarea,button{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--mut);border-radius:0;padding:10px;min-height:46px;min-width:0}
+button{font-weight:600;font-size:13px;letter-spacing:.08em;text-transform:uppercase;cursor:pointer;border-color:var(--ink)}
+.p{background:var(--red);border-color:var(--red);color:#fff}
+nav{display:grid;grid-template-columns:1fr 1fr;gap:8px}nav button.on{background:var(--blk);color:#fff;border-color:var(--blk);border-bottom:3px solid var(--red)}
+.note{background:#16191f;color:#fff;border-left:4px solid var(--red);padding:12px;font-size:13px}
+.n{border-left:3px solid var(--red);padding-left:10px}
+.tl{list-style:none;margin:0;padding:0;counter-reset:s}
+.tl li{counter-increment:s;display:flex;gap:14px;position:relative;padding:4px 0 20px;color:var(--mut)}
+.tl li::before{content:counter(s);flex:none;width:30px;height:30px;border-radius:50%;background:var(--blk);color:#fff;font:400 15px/30px Anton,Impact,sans-serif;text-align:center;margin-top:-4px;z-index:1}
+.tl li:not(:last-child)::after{content:"";position:absolute;left:14px;top:26px;bottom:-4px;width:2px;background:var(--red)}
+.tl li.done::before{content:"✓"}.tl li.on::before{background:var(--red)}
+.tl li.on{color:var(--ink);font-weight:600}
+.flag{height:12px;background:repeating-conic-gradient(#0b0d10 0 25%,#e8eaed 0 50%) 0 0/12px 12px}
+img{max-width:100%}small{color:var(--mut)}
+</style></head><body><header><div class="logo"><i></i>Autotronic&nbsp;<b>Track</b></div></header><main>
+<div class="note">Demostración: usa solo datos inventados. Quien tenga acceso a esta página puede ver las órdenes.</div>
+<nav><button id="tc">Cliente</button><button id="tt">Taller</button></nav>
+<small id="msg" role="status">Conectando…</small>
+<div id="view" style="display:grid;gap:12px"></div>
+</main>
+<div class="flag"></div>
+<script>
+const F=["Vehículo recibido","Diagnosis","Reparación en curso","Comprobaciones finales","Vehículo listo"];
+const MSG=["","Estamos haciendo la diagnosis de tu vehículo.","La reparación de tu vehículo está en curso.","Estamos haciendo las comprobaciones finales.","Tu vehículo está listo. Ya puedes pasar a recogerlo."];
+const log=(o,m)=>[...(o.log||[]),{t:Date.now(),m}].slice(-20);
+const notices=o=>(o.log||[]).slice().reverse().map(n=>`<div class="n">${esc(n.m)}<br><small>${esc(new Date(n.t).toLocaleString("es-ES"))}</small></div>`).join("");
+const $=id=>document.getElementById(id),esc=s=>String(s??"").replace(/[&<>"']/g,c=>"&#"+c.charCodeAt(0)+";");
+const norm=s=>s.toUpperCase().replace(/[^A-Z0-9]/g,"");
+let db=null,ai=null,orders={},tab="c",cur="",plate="",code="",ok=false,draft={},askDel=false;
+const say=t=>$("msg").textContent=t;
+async function save(id,data,isNew){
+  try{
+    if(db){const d=db.doc("orders/"+id);await(isNew?d.set(data):d.update(data))}
+    else orders[id]={...orders[id],...data};
+    say("Guardado");render();return true;
+  }catch(e){say("No se ha podido guardar. Revisa tu permiso o prueba con una foto más pequeña.");return false}
+}
+function client(){
+  if(!ok)return `<section><h2>Consulta tu reparación</h2><input id="pl" placeholder="Matrícula" aria-label="Matrícula" value="${esc(plate)}"><button data-do="code">Pedir código</button>${code?`<small>Código simulado (en real llegaría por SMS): ${code}</small><input id="cd" aria-label="Código" placeholder="Código" inputmode="numeric"><button class="p" data-do="enter">Ver mi reparación</button>`:""}</section>`;
+  const o=orders[plate];if(!o)return `<section><h2>Orden no disponible</h2><div>Esta orden ya no existe.</div><button data-do="out">Salir</button></section>`;
+  return `<section><h2>${esc(plate)}</h2><ol class="tl">${F.map((f,i)=>`<li class="${i==o.phase?"on":i<o.phase?"done":""}">${f}${i==o.phase?" · ahora":""}</li>`).join("")}</ol></section>
+  ${o.log?.length?`<section aria-live="polite"><h2>Avisos</h2>${notices(o)}</section>`:""}
+  ${o.text?`<section><h2>Explicación del taller</h2><div>${esc(o.text)}</div>${/^data:image\/jpeg;base64,/.test(o.photo)?`<img alt="Foto del taller" src="${esc(o.photo)}">`:""}</section>`:""}
+  ${o.price?`<section><h2>Presupuesto adicional: ${esc(o.price)} €</h2>${o.answer?`<div>Tu respuesta: ${esc(o.answer)}</div>`:`<button class="p" data-do="yes">Autorizar</button><button data-do="no">No autorizar</button>`}</section>`:""}<button data-do="out">Salir</button>`;
+}
+function shop(){
+  const o=orders[cur];
+  return `<div class="shop"><div class="side"><section><h2>Nueva orden</h2><input id="np" placeholder="Matrícula" aria-label="Matrícula nueva"><button data-do="new">Crear orden</button></section>
+  <section><h2>Órdenes</h2>${Object.keys(orders).map(k=>`<button data-open="${esc(k)}">${esc(k)}: ${orders[k].phase==4?"Orden finalizada":F[orders[k].phase]||""}</button>`).join("")||"<small>Todavía no hay órdenes. Crea la primera arriba.</small>"}</section>
+  </div><div class="side">${o?`<section><h2>${esc(cur)}</h2>${o.phase==4?`<b class="fin">Orden finalizada</b>`:""}${o.answer?`<b>El cliente ha respondido: ${esc(o.answer)}</b>`:""}
+  <div>Estado actual: <b>${F[o.phase]}</b></div><small>Avisar al cliente con un toque:</small>
+  <div class="avisos">${[1,2,3,4].map(i=>`<button data-aviso="${i}">${F[i]}</button>`).join("")}</div>
+  <select id="phase" aria-label="Fase">${F.map((f,i)=>`<option value="${i}" ${i==(draft.phase??o.phase)?"selected":""}>${f}</option>`).join("")}</select>
+  <textarea id="note" rows="3" placeholder="Nota técnica (no la ve el cliente)">${esc(draft.note)}</textarea>
+  ${ai?`<button data-do="ai">Redactar explicación con IA</button>`:""}
+  <textarea id="text" rows="5" placeholder="Explicación para el cliente (revísala antes de enviar)">${esc(draft.text??o.text)}</textarea>
+  <input id="price" type="number" min="0" placeholder="Presupuesto adicional en € (opcional)" value="${esc(draft.price??o.price)}">
+  <label>Foto <input id="photo" type="file" accept="image/*"></label>
+  <button class="p" data-do="send">Enviar al cliente</button>${askDel?`<small>¿Eliminar la orden ${esc(cur)}? No se puede deshacer.</small><div class="row"><button data-do="delyes">Sí, eliminar</button><button data-do="delno">Cancelar</button></div>`:`<button data-do="del">Eliminar orden</button>`}</section>`:""}</div></div>`;
+}
+function render(){$("tc").classList.toggle("on",tab=="c");$("tt").classList.toggle("on",tab=="t");$("view").innerHTML=tab=="c"?`<div class="c">${client()}</div>`:shop()}
+$("view").addEventListener("input",e=>{if(["phase","note","text","price"].includes(e.target.id))draft[e.target.id]=e.target.value});
+$("view").addEventListener("change",e=>{
+  const f=e.target.id=="photo"&&e.target.files[0];if(!f)return;
+  const im=new Image();
+  im.onload=()=>{const c=document.createElement("canvas"),k=Math.min(1,600/im.width);c.width=im.width*k;c.height=im.height*k;c.getContext("2d").drawImage(im,0,0,c.width,c.height);draft.photo=c.toDataURL("image/jpeg",.6);say("Foto lista para enviar")};
+  im.onerror=()=>say("No se puede leer esa imagen. Prueba con un JPG o PNG.");
+  im.src=URL.createObjectURL(f);
+});
+$("view").addEventListener("click",async e=>{
+  const b=e.target.closest("button");if(!b)return;
+  if(b.dataset.open){cur=b.dataset.open;draft={};askDel=false;return render()}
+  const d=b.dataset.do;
+  if(b.dataset.aviso){const i=Number(b.dataset.aviso);delete draft.phase;return save(cur,{phase:i,log:log(orders[cur],MSG[i])})}
+  if(d=="code"){plate=norm($("pl").value);if(!orders[plate])return say("No hay ninguna orden con esa matrícula. Créala en Taller.");code=String(Math.floor(100000+Math.random()*900000));say("");render()}
+  if(d=="enter"){if($("cd").value!=code||norm($("pl").value)!=plate)return say("El código no coincide.");ok=true;say("");render()}
+  if(d=="out"){ok=false;code=plate="";render()}
+  if(d=="yes"||d=="no")save(plate,{answer:d=="yes"?"Autorizado":"No autorizado",log:log(orders[plate],d=="yes"?"Has autorizado el presupuesto.":"No has autorizado el presupuesto.")});
+  if(d=="del"){askDel=true;return render()}
+  if(d=="delno"){askDel=false;return render()}
+  if(d=="delyes"){const id=cur;try{if(db)await db.doc("orders/"+id).delete();delete orders[id];cur="";askDel=false;draft={};say("Orden eliminada");render()}catch(x){say("No se ha podido eliminar la orden. Puede que no tengas permiso.")}return}
+  if(d=="new"){const p=norm($("np").value);if(!p)return say("Escribe una matrícula.");if(orders[p])return say("Esa orden ya existe.");cur=p;draft={};save(p,{phase:0,text:"",price:"",answer:"",photo:""},true)}
+  if(d=="send"){
+    const o=orders[cur],data={phase:Number(draft.phase??o.phase),text:draft.text??o.text,price:draft.price??o.price};
+    if(draft.photo)data.photo=draft.photo;
+    data.log=log(o,"Nueva información del taller. Fase: "+F[data.phase]);
+    if(data.price!==o.price)data.answer="";
+    if(await save(cur,data)){draft={};render()}
+  }
+  if(d=="ai"){
+    if(!draft.note)return say("Escribe primero la nota técnica.");
+    const id=cur;b.disabled=true;say("Redactando…");
+    try{const r=await ai("Explica en español sencillo, en un máximo de 60 palabras, esta nota de un mecánico para el cliente. No añadas diagnósticos, piezas, pruebas ni precios que no figuren. Devuelve solo el texto.\n\nNota: "+draft.note);
+      if(id==cur){draft.text=r.text;say("Revisa el texto antes de enviarlo.");render()}}
+    catch(x){say("La IA no está disponible ahora. Escribe la explicación a mano.");b.disabled=false}
+  }
+});
+$("tc").onclick=()=>{tab="c";render()};$("tt").onclick=()=>{tab="t";render()};
+render();
+(async()=>{
+  const use=n=>window.claude?window.claude.use(n):null;
+  use("sample")?.then(s=>{ai=s;if(tab=="t")render()});
+  db=await use("db");
+  if(!db)return say("Sin base de datos: los cambios se perderán al cerrar.");
+  db.collection("orders").onSnapshot(s=>{
+    orders={};s.docs.forEach(x=>orders[x.id]=x.data());say("");
+    if(!/INPUT|TEXTAREA/.test(document.activeElement.tagName))render();
+  },()=>say("No se pueden cargar las órdenes."));
+})();
+</script></body></html>
